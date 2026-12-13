@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live City 1 — SuperGalaxy</title>
+<style>
+:root{--lime:#c8ff45;--ink:#172016;--paper:#f8ffe9;--green:#294d35;--muted:#a8bd9a}
+*{box-sizing:border-box}body{margin:0;background:#17251c;color:var(--ink);font:15px system-ui, sans-serif}
+header{background:var(--lime);padding:14px 18px;border-bottom:5px solid #172016;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(22px,4vw,34px);letter-spacing:1px}header small{font-weight:800}
+main{max-width:1100px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:14px}
+.panel{background:var(--paper);border:4px solid var(--ink);box-shadow:5px 5px 0 #0b120d;padding:12px}
+.panel h2{font-size:16px;margin:0 0 10px;text-transform:uppercase}
+#world{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;background:#315d3c;padding:7px;border:3px solid var(--ink);aspect-ratio:1.2}
+.tile{border:0;border-radius:2px;min-width:0;aspect-ratio:1;background:#78b85a;font-size:clamp(14px,3vw,26px);cursor:pointer;display:grid;place-items:center;padding:0}
+.tile:nth-child(4n){background:#83c96a}.tile.water{background:#65c7dc}.tile.road{background:#c4ad7b}.tile.selected{outline:3px solid #ffcf36;z-index:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}.stat{background:#e7f4d5;padding:8px;border:2px solid var(--ink);font-size:12px}.stat b{display:block;font-size:20px}
+.actions{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+button{font:700 13px system-ui;border:3px solid var(--ink);background:var(--lime);padding:10px;cursor:pointer;box-shadow:2px 2px 0 var(--ink)}
+button:active{transform:translate(2px,2px);box-shadow:none}button.secondary{background:#fff}button:disabled{opacity:.45;cursor:not-allowed}
+#feed{height:190px;overflow:auto;background:#18271d;color:#eaffd7;padding:9px;font:12px ui-monospace,monospace;border:3px solid var(--ink)}
+.feedline{margin:0 0 7px}.muted{color:#60745d;font-size:12px}.wide{grid-column:1/-1}
+@media(max-width:760px){main{grid-template-columns:1fr}#world{aspect-ratio:1}}
+</style>
+</head>
+<body>
+<header><div><h1>🌆 LIVE CITY 1</h1><small>SUPERGALAXY • ALWAYS-ON WORLD PROTOTYPE</small></div><div><b>● LOCAL TEST WORLD</b></div></header>
+<main>
+<section class="panel">
+<h2>Your city</h2>
+<div id="world" aria-label="City map"></div>
+<div class="stats">
+ <div class="stat">POPULATION<b id="population">12</b></div>
+ <div class="stat">COINS<b id="coins">100</b></div>
+ <div class="stat">HAPPINESS<b id="happiness">76%</b></div>
+</div>
+<p class="muted">Select an empty tile, then choose what to build. Your city saves in this browser.</p>
+</section>
+<aside class="panel">
+<h2>City controls</h2>
+<div class="actions">
+<button data-build="🏠">🏠 House · 20</button><button data-build="🌳">🌳 Park · 15</button>
+<button data-build="🏪">🏪 Shop · 35</button><button data-build="🌾">🌾 Farm · 25</button>
+<button data-build="🛣️">🛣️ Road · 5</button><button id="clear" class="secondary">Clear tile</button>
+</div>
+<h2 style="margin-top:18px">Live activity</h2>
+<div id="feed" aria-live="polite"></div>
+<div class="actions" style="margin-top:9px"><button id="event">Trigger city event</button><button id="reset" class="secondary">Reset city</button></div>
+</aside>
+<section class="panel wide">
+<h2>World status</h2>
+<p id="status">The city is running in this browser. Next milestone: shared online world + YouTube LIVE chat commands.</p>
+</section>
+</main>
+<script>
+const W=12,H=12,defaultMap=()=>Array.from({length:W*H},(_,i)=>({v:i%12===0?'🌳':i%17===0?'💧':'',t:i%17===0?'water':i%12===0?'land':'land'}));
+let state;
+try{state=JSON.parse(localStorage.getItem('lc1-save'))||null}catch{}
+if(!state)state={map:defaultMap(),coins:100,population:12,happiness:76,selected:-1};
+const $=s=>document.querySelector(s);
+function save(){localStorage.setItem('lc1-save',JSON.stringify(state))}
+function log(msg){const p=document.createElement('p');p.className='feedline';p.textContent=new Date().toLocaleTimeString()+'  '+msg;$('#feed').prepend(p)}
+function render(){
+ $('#world').innerHTML='';
+ state.map.forEach((cell,i)=>{const b=document.createElement('button');b.className='tile '+(cell.t==='water'?'water':'')+(cell.v==='🛣️'?' road':'')+(state.selected===i?' selected':'');b.textContent=cell.v||' ';b.title='Tile '+(i+1);b.onclick=()=>{state.selected=i;render()};$('#world').append(b)});
+ $('#coins').textContent=state.coins;$('#population').textContent=state.population;$('#happiness').textContent=state.happiness+'%';save();
+}
+function build(icon,cost){
+ const i=state.selected;if(i<0){log('Select a tile first.');return}
+ if(state.map[i].t==='water'){log('That tile is water. Pick land.');return}
+ if(state.map[i].v){log('That tile is occupied. Clear it first.');return}
+ if(state.coins<cost){log('Not enough coins.');return}
+ state.coins-=cost;state.map[i].v=icon;
+ if(icon==='🏠')state.population+=4;
+ if(icon==='🌳')state.happiness=Math.min(100,state.happiness+3);
+ if(icon==='🏪')state.population+=2;
+ if(icon==='🌾')state.population+=1;
+ log('Built '+icon+' on tile '+(i+1)+'.');render();
+}
+document.querySelectorAll('[data-build]').forEach(b=>b.onclick=()=>build(b.dataset.build,Number(b.textContent.match(/\d+/)[0])));
+$('#clear').onclick=()=>{let i=state.selected;if(i<0)return log('Select a tile first.');if(!state.map[i].v)return log('That tile is already empty.');state.map[i].v='';state.coins+=5;log('Tile cleared. +5 coins');render()};
+$('#event').onclick=()=>{const events=['A sunny day boosts happiness!','A visitor arrived in the city!','The market is busy today!','A community cleanup made the city greener!'];const e=events[Math.floor(Math.random()*events.length)];state.happiness=Math.min(100,state.happiness+2);state.coins+=5;log(e+' +5 coins');render()};
+$('#reset').onclick=()=>{if(confirm('Reset your city and start over?')){state={map:defaultMap(),coins:100,population:12,happiness:76,selected:-1};$('#feed').innerHTML='';log('A new city has begun.');render()}};
+log('Welcome to Live City 1. Your world is ready.');render();
+setInterval(()=>{state.coins+=1;$('#coins').textContent=state.coins;save()},30000);
+</script>
+</body>
+</html>
